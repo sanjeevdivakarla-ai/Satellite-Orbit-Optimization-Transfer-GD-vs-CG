@@ -1,0 +1,1108 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Satellite launch velocity: Gradient Descent vs Conjugate Gradient</title>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --card: #fff;
+      --tx: #18212d;
+      --mu: #5a6676;
+      --bd: #dce1e8;
+      --gd: #d6383a;
+      --cg: #1f6fd1;
+      --ac: #18212d
+    }
+
+    @media (prefers-color-scheme:dark) {
+      :root {
+        --bg: #0f151d;
+        --card: #18212c;
+        --tx: #e7ecf3;
+        --mu: #98a4b4;
+        --bd: #2a3543;
+        --gd: #ff6b6b;
+        --cg: #5aa2ff;
+        --ac: #e7ecf3
+      }
+    }
+
+    * {
+      box-sizing: border-box
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--tx);
+      font: 15px/1.45 system-ui, Segoe UI, Roboto, sans-serif
+    }
+
+    header {
+      padding: 16px 22px 6px
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 21px
+    }
+
+    header p {
+      margin: 4px 0 0;
+      color: var(--mu);
+      font-size: 13px
+    }
+
+    .tabs {
+      display: flex;
+      gap: 8px;
+      padding: 8px 22px
+    }
+
+    .tabs button {
+      border: 1px solid var(--bd);
+      background: var(--card);
+      color: var(--tx);
+      padding: 7px 14px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 14px
+    }
+
+    .tabs button.on {
+      background: var(--ac);
+      color: var(--bg);
+      border-color: var(--ac)
+    }
+
+    main {
+      padding: 6px 22px 30px;
+      display: none
+    }
+
+    main.on {
+      display: block
+    }
+
+    .row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--bd);
+      border-radius: 12px;
+      padding: 14px
+    }
+
+    .ctl {
+      flex: 0 0 290px
+    }
+
+    .plots {
+      flex: 1 1 560px;
+      min-width: 0
+    }
+
+    label {
+      display: block;
+      font-size: 13px;
+      color: var(--mu);
+      margin-top: 11px
+    }
+
+    label b {
+      color: var(--tx);
+      float: right
+    }
+
+    input[type=range] {
+      width: 100%
+    }
+
+    select {
+      width: 100%;
+      padding: 6px;
+      border-radius: 6px;
+      border: 1px solid var(--bd);
+      background: var(--card);
+      color: var(--tx)
+    }
+
+    .btn {
+      margin-top: 14px;
+      width: 100%;
+      padding: 9px;
+      border: 0;
+      border-radius: 8px;
+      background: var(--cg);
+      color: #fff;
+      font-size: 14px;
+      cursor: pointer
+    }
+
+    canvas {
+      width: 100%;
+      height: auto;
+      display: block;
+      border-radius: 8px
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 10px;
+      margin-bottom: 12px
+    }
+
+    .stat {
+      background: var(--card);
+      border: 1px solid var(--bd);
+      border-radius: 10px;
+      padding: 9px 12px
+    }
+
+    .stat small {
+      color: var(--mu);
+      display: block;
+      font-size: 12px
+    }
+
+    .stat span {
+      font-size: 19px;
+      font-weight: 600
+    }
+
+    .gd {
+      color: var(--gd)
+    }
+
+    .cg {
+      color: var(--cg)
+    }
+
+    h3 {
+      margin: 0 0 8px;
+      font-size: 15px
+    }
+
+    .note {
+      color: var(--mu);
+      font-size: 12.5px;
+      margin-top: 8px
+    }
+
+    table {
+      border-collapse: collapse;
+      width: 100%;
+      font-size: 14px
+    }
+
+    th,
+    td {
+      padding: 7px 9px;
+      border-bottom: 1px solid var(--bd);
+      text-align: right
+    }
+
+    th:first-child,
+    td:first-child {
+      text-align: left
+    }
+
+    .figs {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
+      gap: 12px;
+      margin-top: 14px
+    }
+
+    .figs img {
+      width: 100%;
+      border-radius: 8px;
+      background: #fff
+    }
+
+    .figs img {
+      cursor: zoom-in
+    }
+
+    .lb {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, .9);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 99;
+      cursor: zoom-out
+    }
+
+    .lb.on {
+      display: flex
+    }
+
+    .lb img {
+      max-width: 96vw;
+      max-height: 86vh;
+      background: #fff;
+      border-radius: 8px
+    }
+
+    .lb p {
+      color: #fff;
+      margin: 10px 0 0;
+      font-size: 14px;
+      text-align: center
+    }
+
+    .hint {
+      color: var(--mu);
+      font-size: 13px;
+      margin: 10px 0 0
+    }
+
+    .chips {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 8px
+    }
+
+    .chip {
+      font-size: 12.5px;
+      padding: 3px 10px;
+      border: 1px solid var(--bd);
+      border-radius: 999px;
+      color: var(--mu)
+    }
+
+    .chip.on {
+      border-color: var(--tx);
+      color: var(--tx);
+      font-weight: 700
+    }
+
+    .ansg {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 12px;
+      font-size: 14px
+    }
+
+    .ansg small {
+      display: block;
+      color: var(--mu);
+      font-size: 12px
+    }
+
+    .sg {
+      margin-top: 12px;
+      font-size: 13px;
+      color: var(--mu)
+    }
+
+    .sg button {
+      margin: 4px 4px 0 0;
+      padding: 4px 9px;
+      border: 1px solid var(--bd);
+      background: var(--card);
+      color: var(--tx);
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 12.5px
+    }
+
+    .miss {
+      display: none;
+      color: var(--mu);
+      font-size: 13px
+    }
+  </style>
+</head>
+
+<body>
+  <header>
+    <h1>Optimization of Multivariable Burn Parameters for Satellite Transfer to a Target Orbit: Gradient Descent versus
+      Conjugate Gradient
+    </h1>
+    <p>22MAT220 Mathematics for Computing-III · Part A: launch velocity (v<sub>r</sub>, v<sub>t</sub>) at perigee, 2
+      variables · Part B: two-burn transfer with a plane change, 6 variables · non-dimensional units</p>
+  </header>
+  <div class="tabs"><button id="t1" class="on">Live simulation</button><button id="t2">Real-data results
+      (UCS)</button><button id="t3">Sensitivity: what if the speed is off?</button><button id="t5">Part B live: 6
+      variables + path</button><button id="t4">Part B results (saved)</button></div>
+
+  <main id="m1" class="on">
+    <div class="row">
+      <div class="card ctl">
+        <h3>Target orbit and settings</h3>
+        <label>Orbit type (preset)<select id="pre">
+            <option value="420|1">LEO circular (ISS-like, 420 km)</option>
+            <option value="20200|1">MEO circular (GPS, 20,200 km)</option>
+            <option value="35786|1">GEO circular (35,786 km)</option>
+            <option value="24400|1.74">Tundra-type elliptical</option>
+            <option value="250|6.36">GTO (geostationary transfer)</option>
+            <option value="500|6.71" selected>Molniya elliptical</option>
+            <option value="500|56.8">Lunar-distance apogee</option>
+          </select></label>
+        <label>Apogee / perigee radius ρ <b id="rhoV"></b></label><input id="rho" type="range" min="1" max="60"
+          step="0.01" value="6.71"><label>Perigee altitude (launch point) <b id="altV"></b></label><input id="alt"
+          type="range" min="200" max="36000" step="2" value="500">
+        <label>Weight ratio w₁/w₂ (energy vs shape) <b id="wrV"></b></label><input id="wr" type="range" min="-1" max="1"
+          step="0.05" value="0">
+        <label>Starting v<sub>r</sub> <b id="vrV"></b></label><input id="vr" type="range" min="-1" max="1" step="0.05"
+          value="0.3">
+        <label>Starting v<sub>t</sub> <b id="vtV"></b></label><input id="vt" type="range" min="0.1" max="2" step="0.05"
+          value="0.6">
+        <label>CG formula<select id="var">
+            <option value="PR">Polak–Ribière+</option>
+            <option value="FR">Fletcher–Reeves</option>
+          </select></label>
+        <div class="sg">Start-guess presets:<br><button data-v="0.3,0.6">too slow (crashes)</button><button
+            data-v="0.2,1.15">close</button><button data-v="0.5,1.6">too fast (escapes)</button></div>
+        <label>Animation speed <b id="spdV"></b></label><input id="spd" type="range" min="0" max="3.5" step="0.05"
+          value="1.3">
+        <button class="btn" id="pp">▶ Play (true speed)</button>
+        <label>Step through iterations <b id="itV"
+            style="float:none;display:block;font-weight:400;font-size:12px;color:var(--mu)"></b></label><input id="scr"
+          type="range" min="0" max="10" step="1" value="10">
+        <p class="note">Exact answer (vis-viva): v<sub>r</sub> = 0, v<sub>t</sub> = √(2ρ/(1+ρ)). Condition number κ = 4
+          + (w₁/w₂)(1+ρ)².</p>
+      </div>
+      <div class="plots">
+        <div class="card">
+          <h3>Orbit view: the actual orbits (Earth at centre)</h3><canvas id="c3" width="900" height="520"></canvas>
+          <div class="chips" id="chips"><span class="chip" data-t="circular">● Circular (e ≈ 0)</span><span class="chip"
+              data-t="elliptical">● Elliptical (0 &lt; e &lt; 1)</span><span class="chip" data-t="parabolic">● Parabolic
+              (e = 1, escape)</span><span class="chip" data-t="hyperbolic">● Hyperbolic (e &gt; 1, escape)</span></div>
+          <p class="note">Every guess for the launch velocity produces an orbit. <b style="color:#ffd400">Gold</b> = the
+            target orbit you chose, <b>white dotted</b> = the orbit from the starting guess, <b
+              style="color:#ff6b6b">red</b> = GD’s current guess, <b style="color:#4dc3ff">cyan</b> = CG’s current
+            guess. Arrows show each guess’s launch velocity. Press Play: both methods take one step per tick, so you can
+            watch CG finish (✓) while GD is still going. Drag the iteration slider to pause on any step.</p>
+        </div>
+        <div class="card" style="margin-top:14px" id="ans"></div>
+        <div class="stats" id="stats" style="margin-top:14px"></div>
+        <div class="card">
+          <h3>Velocity map: every possible launch velocity (colour = log₁₀ error J, dark = nearly correct orbit)</h3>
+          <canvas id="c1" width="900" height="520"></canvas>
+          <p class="note">This is not an orbit. Each dot is one guess of (v<sub>r</sub>, v<sub>t</sub>), so the lines
+            are the iteration history. The ★ is the correct velocity (v<sub>r</sub> = 0). GD zig-zags across the valley;
+            CG goes almost straight.</p>
+        </div>
+        <div class="card" style="margin-top:14px">
+          <h3>Gradient norm vs iteration (log–log)</h3><canvas id="c2" width="900" height="330"></canvas>
+          <p class="note">Steepness of the error landscape (gradient) after each iteration. Below the dashed 1e-8 line =
+            answer found.</p>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <main id="m2">
+    <div class="card">
+      <h3>UCS Satellite Database (data through 1 May 2023): 7,552 usable satellites, all converged</h3>
+      <table>
+        <tr>
+          <th>Orbit class</th>
+          <th>Satellites</th>
+          <th>Median ρ</th>
+          <th>GD iters</th>
+          <th>CG iters</th>
+          <th>GD evals</th>
+          <th>CG evals</th>
+          <th>CG speed-up (iters / evals)</th>
+        </tr>
+        <tr>
+          <td>LEO</td>
+          <td>6,767</td>
+          <td>1.00</td>
+          <td>21</td>
+          <td>8</td>
+          <td>104</td>
+          <td>60</td>
+          <td>2.6× / 1.7×</td>
+        </tr>
+        <tr>
+          <td>GEO</td>
+          <td>583</td>
+          <td>1.00</td>
+          <td>21</td>
+          <td>8</td>
+          <td>104</td>
+          <td>60</td>
+          <td>2.6× / 1.7×</td>
+        </tr>
+        <tr>
+          <td>MEO</td>
+          <td>144</td>
+          <td>1.00</td>
+          <td>22</td>
+          <td>8</td>
+          <td>110</td>
+          <td>60</td>
+          <td>2.8× / 1.8×</td>
+        </tr>
+        <tr>
+          <td>Elliptical (e &gt; 0.25)</td>
+          <td>55</td>
+          <td>5.75</td>
+          <td>380</td>
+          <td>11</td>
+          <td>3,140</td>
+          <td>122</td>
+          <td><b>34× / 26×</b></td>
+        </tr>
+        <tr>
+          <td>Beyond-GEO</td>
+          <td>3</td>
+          <td>1.00</td>
+          <td>23</td>
+          <td>8</td>
+          <td>114</td>
+          <td>60</td>
+          <td>2.9× / 1.9×</td>
+        </tr>
+      </table>
+      <p class="note">Medians per class, CG = Polak–Ribière+. Worst launch-speed error of CG over all satellites:
+        7.75×10⁻⁶ m/s. Results depend only on ρ, so satellites with equal ρ share one run.</p>
+    </div>
+    <p class="hint">Double-click any figure to enlarge it. Click anywhere, or press Esc, to close. Use ← → to move
+      between figures.</p>
+    <div class="figs" id="figs"></div>
+    <p class="miss" id="miss">Figures not found. Put this file in the satellite_project folder (next to the results
+      folder) and run satellite_opt.py first.</p>
+  </main>
+  <main id="m3">
+    <div class="row">
+      <div class="card ctl">
+        <h3>Launch-speed error</h3>
+        <p class="note" id="sT" style="margin-top:0"></p>
+        <label>Tangential error <b id="dtV"></b></label><input id="dt" type="range" min="-300" max="300" step="0.5"
+          value="0">
+        <label>Radial error <b id="drV"></b></label><input id="dr" type="range" min="-300" max="300" step="0.5"
+          value="0">
+        <p class="note">Change the target orbit in the Live simulation tab. Errors are in m/s at the launch point
+          (perigee).</p>
+      </div>
+      <div class="plots">
+        <div class="card">
+          <h3>Target orbit (gold) vs orbit with the speed error (cyan)</h3><canvas id="c4" width="900"
+            height="480"></canvas>
+          <div id="sOut" style="margin-top:10px"></div>
+        </div>
+        <div class="card" style="margin-top:14px">
+          <h3>Sensitivity per 1 m/s of error (computed from the exact orbit formulas)</h3>
+          <table>
+            <tr>
+              <th>Orbit</th>
+              <th>κ</th>
+              <th>Tangential +1 m/s: apogee change</th>
+              <th>Radial +1 m/s: perigee / apogee change</th>
+              <th>Error that moves the orbit by 10 km (tangential / radial)</th>
+            </tr>
+            <tr>
+              <td>ISS (LEO)</td>
+              <td>8.0</td>
+              <td>+3.55 km</td>
+              <td>−0.07 / +0.07 km</td>
+              <td>2.8 / 16 m/s</td>
+            </tr>
+            <tr>
+              <td>GPS (MEO)</td>
+              <td>8.0</td>
+              <td>+27.5 km</td>
+              <td>−2.1 / +2.1 km</td>
+              <td>0.36 / 2.5 m/s</td>
+            </tr>
+            <tr>
+              <td>GEO</td>
+              <td>8.0</td>
+              <td>+54.9 km</td>
+              <td>−9.0 / +9.0 km</td>
+              <td>0.18 / 1.1 m/s</td>
+            </tr>
+            <tr>
+              <td>Molniya</td>
+              <td>63.5</td>
+              <td>+71 km</td>
+              <td>≈ 0.004 km (second-order)</td>
+              <td>0.14 / 53 m/s</td>
+            </tr>
+          </table>
+          <p class="note">Tangential errors dominate and cost more kilometres at higher altitude. A radial error makes a
+            near-circular orbit eccentric, but barely changes the size of an already elliptical one. For all 8 cases the
+            exact change in J matches the Hessian prediction ½ δᵀHδ (ratio 1.00). κ measures how hard the
+            <i>optimization</i> is; this table measures how forgiving the <i>orbit</i> is. They are different
+            quantities.</p>
+          <img data-f="fig8_sensitivity" title="Double-click to enlarge" src="results/fig8_sensitivity.png"
+            alt="Sensitivity figure" style="width:100%;margin-top:8px;border-radius:8px;background:#fff;cursor:zoom-in"
+            onerror="this.style.display='none'">
+        </div>
+      </div>
+    </div>
+  </main>
+  <main id="m5">
+    <div class="row">
+      <div class="card ctl">
+        <h3>Part B: 6 variables, two burns</h3>
+        <label>Launch site (sets the starting tilt)<select id="pbSite"></select></label>
+        <label>Launch latitude = parking-orbit tilt <b id="pbLatV"></b></label><input id="pbLat" type="range" min="0"
+          max="60" step="0.1" value="28.5">
+        <label>Target inclination (GEO slot) <b id="pbItV"></b></label><input id="pbIt" type="range" min="0" max="10"
+          step="0.01" value="0.04">
+        <label>Penalty weight W <b id="pbWV"></b></label><input id="pbW" type="range" min="1" max="4" step="0.25"
+          value="3">
+        <label>CG formula<select id="pbVar">
+            <option value="PR+">Polak–Ribière+</option>
+            <option value="FR">Fletcher–Reeves</option>
+          </select></label>
+        <label>GD iteration limit<select id="pbCap">
+            <option value="2000">2,000</option>
+            <option value="5000">5,000</option>
+            <option value="10000" selected>10,000</option>
+          </select></label>
+        <h3 style="margin-top:14px">Starting guess (m/s)</h3>
+        <div class="sg" style="margin-top:0"><button id="pbHoh">Hohmann, no plane change</button><button
+            id="pbZero">Small burns</button><button id="pbRand">Random</button></div>
+        <label>Burn 1 radial <b id="x0V"></b></label><input id="x0" type="range" min="-500" max="500" step="10"
+          value="0">
+        <label>Burn 1 along-track <b id="x1V"></b></label><input id="x1" type="range" min="0" max="4000" step="10"
+          value="2450">
+        <label>Burn 1 out-of-plane <b id="x2V"></b></label><input id="x2" type="range" min="-2000" max="2000" step="10"
+          value="0">
+        <label>Burn 2 radial <b id="x3V"></b></label><input id="x3" type="range" min="-500" max="500" step="10"
+          value="0">
+        <label>Burn 2 along-track <b id="x4V"></b></label><input id="x4" type="range" min="0" max="3000" step="10"
+          value="1470">
+        <label>Burn 2 out-of-plane <b id="x5V"></b></label><input id="x5" type="range" min="-2000" max="2000" step="10"
+          value="0">
+        <button class="btn" id="pbRun">Solve with GD and CG</button>
+        <label>Path to show<select id="pbShow">
+            <option value="cg">CG result</option>
+            <option value="gd">GD result</option>
+            <option value="start">Starting guess</option>
+          </select></label>
+        <label>Step through iterations <b id="pbItLbl"
+            style="float:none;display:block;font-weight:400;font-size:12px;color:var(--mu)"></b></label><input
+          id="pbScr" type="range" min="0" max="10" step="1" value="10">
+        <button class="btn" id="pbPlay" style="background:var(--gd)">▶ Fly the path</button>
+        <label>Animation speed <b id="pbSpdV"></b></label><input id="pbSpd" type="range" min="0.25" max="4" step="0.25"
+          value="1">
+      </div>
+      <div class="plots">
+        <div class="card">
+          <h3>The path to the target orbit (drag to rotate, scroll to zoom)</h3>
+          <canvas id="pbC" width="1100" height="640" style="cursor:grab;background:#0b1424"></canvas>
+          <div class="chips" id="pbLeg"></div>
+          <p class="note">This is the <b>least-fuel</b> path, not the shortest distance. Thrusting straight towards GEO
+            would need continuous, huge thrust. Instead the satellite fires once (burn 1), coasts for hours along the
+            orange transfer ellipse, and fires again at its highest point (burn 2), turning the orbit plane at the same
+            time. GD and CG choose the 6 burn components; the path follows from Kepler's laws.</p>
+        </div>
+        <div class="stats" id="pbStats" style="margin-top:14px"></div>
+        <div class="row" style="margin-top:0">
+          <div class="card" style="flex:1 1 420px">
+            <h3>The 6 variables (m/s)</h3>
+            <div id="pbTab"></div>
+          </div>
+          <div class="card" style="flex:1 1 380px">
+            <h3>Convergence: J − J<sub>min</sub> per iteration</h3><canvas id="pbConv" width="760"
+              height="380"></canvas>
+            <p class="note" id="pbConvNote"></p>
+          </div>
+        </div>
+        <p class="note">Same mathematics and the same GD / CG code as transfer_opt.py, run in the browser. Iteration
+          counts can differ by a few from the Python run because floating-point rounding changes the line-search path
+          slightly; the final burns and Δv are the same.</p>
+      </div>
+    </div>
+  </main>
+  <script src="partb_live.js"></script>
+  <script>
+    (function () {
+      const $ = id => document.getElementById(id), B = window.PartB;
+      if (!B) { return; }
+      const SITES = [["Sea Launch", 0.0, 35786.0, 0.03], ["Kourou", 5.2, 35786.5, 0.04], ["Sriharikota", 13.7, 35786.5, 0.085], ["Wenchang", 19.6, 35786.5, 0.54], ["Xichang", 28.2, 35786.5, 0.30], ["Cape Canaveral", 28.5, 35786.5, 0.04], ["Tanegashima", 30.4, 35785.5, 0.04], ["Baikonur", 45.9, 35786.2, 0.04]];
+      $('pbSite').innerHTML = SITES.map((s, i) => `<option value="${i}">${s[0]} (${s[1].toFixed(1)}°)</option>`).join('') + '<option value="-1">Custom latitude</option>';
+      $('pbSite').value = 5;
+      let tgtAlt = 35786.5, P = null, R = null, view = { yaw: -0.9, pitch: 0.42, zoom: 1 }, anim = { on: false, t: 0, raf: 0, last: 0 };
+      const fmt = (v, d = 1) => Number(v).toLocaleString('en-IN', { minimumFractionDigits: d, maximumFractionDigits: d });
+      function labels() {
+        $('pbLatV').textContent = (+$('pbLat').value).toFixed(1) + '°'; $('pbItV').textContent = (+$('pbIt').value).toFixed(2) + '°';
+        $('pbWV').textContent = fmt(Math.pow(10, +$('pbW').value), 0); $('pbSpdV').textContent = $('pbSpd').value + '×';
+        for (let k = 0; k < 6; k++) $('x' + k + 'V').textContent = $('x' + k).value + ' m/s';
+      }
+      function problem() { return B.Problem(+$('pbLat').value, tgtAlt, +$('pbIt').value, Math.pow(10, +$('pbW').value)); }
+      function startX(Pp) { return [0, 1, 2, 3, 4, 5].map(k => (+$('x' + k).value) / 1000 / Pp.VU); }
+      function setStart(xNonDim, Pp) { xNonDim.forEach((v, k) => { $('x' + k).value = Math.round(v * Pp.VU * 1000 / 10) * 10; }); labels(); }
+      $('pbSite').onchange = () => { const i = +$('pbSite').value; if (i >= 0) { const s = SITES[i]; $('pbLat').value = s[1]; $('pbIt').value = s[3]; tgtAlt = s[2]; const Q = problem(); setStart(Q.xHohmann, Q); } labels(); solve(); };
+      $('pbLat').oninput = () => { $('pbSite').value = -1; labels(); };
+      ['pbIt', 'pbW', 'pbSpd', 'x0', 'x1', 'x2', 'x3', 'x4', 'x5'].forEach(id => $(id).addEventListener('input', labels));
+      ['pbLat', 'pbIt', 'pbW', 'pbVar', 'pbCap'].forEach(id => $(id).addEventListener('change', solve));
+      $('pbHoh').onclick = () => { const Q = problem(); setStart(Q.xHohmann, Q); solve(); };
+      $('pbZero').onclick = () => { const Q = problem(); setStart([0, 0.6 * Q.xHohmann[1], 0, 0, 0.5 * Q.xHohmann[4], 0], Q); solve(); };
+      $('pbRand').onclick = () => { const Q = problem(), r = () => Math.random(); setStart([(r() - .5) * 0.04, Q.xHohmann[1] * (0.7 + 0.6 * r()), (r() - .5) * 0.2, (r() - .5) * 0.04, Q.xHohmann[4] * (0.5 + r()), (r() - .5) * 0.5], Q); solve(); };
+      $('pbRun').onclick = solve;
+      $('pbShow').onchange = () => { setScrub(); draw(); };
+      $('pbScr').oninput = () => { stopAnim(); draw(); };
+      $('pbPlay').onclick = () => { if (anim.on) stopAnim(); else { anim.on = true; anim.t = 0; anim.last = performance.now(); $('pbPlay').textContent = '❚❚ Stop'; anim.raf = requestAnimationFrame(tick); } };
+      function stopAnim() { anim.on = false; cancelAnimationFrame(anim.raf); $('pbPlay').textContent = '▶ Fly the path'; }
+
+      function solve() {
+        stopAnim(); labels(); $('pbRun').textContent = 'Solving…'; $('pbRun').disabled = true;
+        setTimeout(() => {
+          P = problem(); const x0 = startX(P), cap = +$('pbCap').value, v = $('pbVar').value;
+          const J0 = P.Jraw(x0);
+          if (!Number.isFinite(J0)) {
+            R = { bad: true, x0 }; $('pbRun').textContent = 'Solve with GD and CG'; $('pbRun').disabled = false;
+            $('pbStats').innerHTML = '<div class="stat"><small>Starting guess</small><span class="gd">escapes Earth or never reaches apoapsis: pick smaller burns</span></div>'; draw(); return;
+          }
+          const t0 = performance.now(); const cg = B.conjugateGradient(P, x0, v, 1e-6, 5000); const t1 = performance.now();
+          const gd = B.gradientDescent(P, x0, 1e-6, cap); const t2 = performance.now();
+          const k = B.kappa(P, cg.x), lg = B.lagrange(P);
+          R = { x0, cg, gd, k, lg, J0, tcg: t1 - t0, tgd: t2 - t1, dcg: P.describe(cg.x), dgd: P.describe(gd.x) };
+          $('pbRun').textContent = 'Solve with GD and CG'; $('pbRun').disabled = false;
+          stats(); table(); setScrub(); conv(); draw();
+        }, 30);
+      }
+      function setScrub() {
+        if (!R || R.bad) return; const m = $('pbShow').value, r = m === 'gd' ? R.gd : R.cg;
+        $('pbScr').max = m === 'start' ? 0 : r.iters; $('pbScr').value = m === 'start' ? 0 : r.iters;
+      }
+      function currentX() {
+        if (!R) return null; if (R.bad || $('pbShow').value === 'start') return R.x0;
+        const r = $('pbShow').value === 'gd' ? R.gd : R.cg, k = Math.min(+$('pbScr').value, r.iters);
+        $('pbItLbl').textContent = `${$('pbShow').value.toUpperCase()} iteration ${k} of ${r.iters}${r.converged ? ' (converged)' : ' (stopped at the limit)'}`;
+        return r.histX[k];
+      }
+      function stats() {
+        const d = R.dcg, t = d.transfer, lg = R.lg, s = (a, b, c = '') => `<div class="stat"><small>${a}</small><span class="${c}">${b}</span></div>`;
+        $('pbStats').innerHTML = s('Total Δv (CG)', fmt(d.dvTotal, 3) + ' km/s') + s('Lagrange check', fmt(lg.dvTotal, 3) + ' km/s')
+          + s('Plane change at burn 1', fmt(d.planeChange1Deg, 2) + '° (Lagrange ' + fmt(lg.d1Deg, 2) + '°)')
+          + s('κ at the optimum', fmt(R.k.kappa, 0)) + s('CG iterations', R.cg.iters + (R.cg.converged ? '' : ' (not converged)'), 'cg')
+          + s('GD iterations', fmt(R.gd.iters, 0) + (R.gd.converged ? '' : ' (not converged)'), 'gd')
+          + s('Transfer orbit', fmt(t.perigeeAltKm, 0) + ' → ' + fmt(t.apogeeAltKm, 0) + ' km')
+          + s('Coast from burn 1 to burn 2', fmt(t.coastHours, 2) + ' h')
+          + s('Final orbit miss', fmt(Math.abs(d.radiusErrKm), 2) + ' km, ' + fmt(d.planeErrDeg, 3) + '°');
+      }
+      function table() {
+        const n = ['Burn 1 radial', 'Burn 1 along-track', 'Burn 1 out-of-plane', 'Burn 2 radial', 'Burn 2 along-track', 'Burn 2 out-of-plane'];
+        const st = R.x0.map(v => v * P.VU * 1000), g = R.dgd.burn1ms.concat(R.dgd.burn2ms), c = R.dcg.burn1ms.concat(R.dcg.burn2ms);
+        $('pbTab').innerHTML = '<table><tr><th>Variable</th><th>Start</th><th class="gd">GD</th><th class="cg">CG</th></tr>' + n.map((m, i) => `<tr><td>${m}</td><td>${fmt(st[i], 1)}</td><td>${fmt(g[i], 1)}</td><td>${fmt(c[i], 1)}</td></tr>`).join('')
+          + `<tr><td><b>Total Δv</b></td><td>${fmt((Math.hypot(...st.slice(0, 3)) + Math.hypot(...st.slice(3))) / 1000, 3)} km/s</td><td>${fmt(R.dgd.dvTotal, 3)} km/s</td><td>${fmt(R.dcg.dvTotal, 3)} km/s</td></tr></table>`
+          + `<p class="note">λ (Lagrange) = ${fmt(R.lg.lamKmsPerDeg * 1000, 1)} m/s per degree of plane change. CG solved in ${fmt(R.tcg, 0)} ms, GD in ${fmt(R.tgd, 0)} ms.</p>`;
+      }
+      function conv() {
+        const c = $('pbConv'), g = c.getContext('2d'), W = c.width, H = c.height, css = getComputedStyle(document.body);
+        g.clearRect(0, 0, W, H); const tx = css.getPropertyValue('--tx'), mu = css.getPropertyValue('--mu'), bd = css.getPropertyValue('--bd');
+        const Jmin = Math.min(...R.cg.histJ, ...R.gd.histJ), L = 70, Rm = 50, T = 20, Bm = 64;
+        const N = Math.max(R.gd.iters, R.cg.iters, 10), lx = i => L + (W - L - Rm) * Math.log10(1 + i) / Math.log10(1 + N);
+        const vals = [...R.cg.histJ, ...R.gd.histJ].map(v => Math.log10(v - Jmin + 1e-14)), ymax = Math.ceil(Math.max(...vals)), ymin = Math.max(-14, Math.floor(Math.min(...vals)));
+        const ly = v => T + (H - T - Bm) * (ymax - Math.log10(v - Jmin + 1e-14)) / (ymax - ymin);
+        g.font = '20px system-ui'; g.fillStyle = mu; g.strokeStyle = bd; g.lineWidth = 1;
+        for (let e = ymin; e <= ymax; e += Math.max(1, Math.round((ymax - ymin) / 6))) { const y = T + (H - T - Bm) * (ymax - e) / (ymax - ymin); g.beginPath(); g.moveTo(L, y); g.lineTo(W - Rm, y); g.stroke(); g.fillText('1e' + e, 8, y + 6); }
+        [0, 1, 10, 100, 1000, 10000].filter(i => i <= N).forEach(i => { const x = lx(i); g.beginPath(); g.moveTo(x, T); g.lineTo(x, H - Bm); g.stroke(); g.fillText(fmt(i, 0), x - 10, H - 36); });
+        g.fillText('iteration (log scale)', W / 2 - 80, H - 2);
+        const line = (r, col) => { g.strokeStyle = col; g.lineWidth = 3; g.beginPath(); r.histJ.forEach((v, i) => { const x = lx(i), y = ly(v); i ? g.lineTo(x, y) : g.moveTo(x, y); }); g.stroke(); };
+        line(R.gd, css.getPropertyValue('--gd')); line(R.cg, css.getPropertyValue('--cg'));
+        $('pbConvNote').innerHTML = `<span class="cg">CG: ${R.cg.iters} iterations</span> · <span class="gd">GD: ${fmt(R.gd.iters, 0)} iterations${R.gd.converged ? '' : ', still not converged'}</span> · κ ≈ ${fmt(R.k.kappa, 0)}`;
+      }
+
+      // ---------- 3-D path drawing ----------
+      const cv = $('pbC'), cx = cv.getContext('2d');
+      function proj(p) {
+        const cy = Math.cos(view.yaw), sy = Math.sin(view.yaw), cp = Math.cos(view.pitch), sp = Math.sin(view.pitch);
+        const x1 = cy * p[0] - sy * p[1], y1 = sy * p[0] + cy * p[1], z1 = p[2]; const y2 = cp * y1 - sp * z1, z2 = sp * y1 + cp * z1;
+        const s = Math.min(cv.width, cv.height) * 0.44 * view.zoom; return [cv.width / 2 + s * x1, cv.height / 2 - s * z2, y2];
+      }
+      function poly(pts, col, w, dash, er) {
+        cx.strokeStyle = col; cx.lineWidth = w; cx.setLineDash(dash || []); cx.beginPath(); let pen = false;
+        const c0 = proj([0, 0, 0]);
+        for (const p of pts) { const q = proj(p), hid = q[2] > 0 && Math.hypot(q[0] - c0[0], q[1] - c0[1]) < er; if (hid) { pen = false; continue; } pen ? cx.lineTo(q[0], q[1]) : cx.moveTo(q[0], q[1]); pen = true; }
+        cx.stroke(); cx.setLineDash([]);
+      }
+      function dot2(p, col, r, er) { const q = proj(p), c0 = proj([0, 0, 0]); if (q[2] > 0 && Math.hypot(q[0] - c0[0], q[1] - c0[1]) < er) return; cx.fillStyle = col; cx.beginPath(); cx.arc(q[0], q[1], r, 0, 7); cx.fill(); cx.strokeStyle = '#fff'; cx.lineWidth = 1.5; cx.stroke(); }
+      function arrow(p, dir, col, len) {
+        const a = proj(p), b = proj([p[0] + dir[0] * len, p[1] + dir[1] * len, p[2] + dir[2] * len]); cx.strokeStyle = col; cx.fillStyle = col; cx.lineWidth = 3; cx.beginPath(); cx.moveTo(a[0], a[1]); cx.lineTo(b[0], b[1]); cx.stroke();
+        const an = Math.atan2(b[1] - a[1], b[0] - a[0]); cx.beginPath(); cx.moveTo(b[0], b[1]); cx.lineTo(b[0] - 14 * Math.cos(an - 0.4), b[1] - 14 * Math.sin(an - 0.4)); cx.lineTo(b[0] - 14 * Math.cos(an + 0.4), b[1] - 14 * Math.sin(an + 0.4)); cx.closePath(); cx.fill();
+      }
+      function label(t, x, y, col) { cx.font = '600 22px system-ui'; cx.fillStyle = 'rgba(11,20,36,.75)'; const w = cx.measureText(t).width; cx.fillRect(x - 4, y - 20, w + 8, 28); cx.fillStyle = col; cx.fillText(t, x, y); }
+      let PATH = null;
+      function draw(simPos, phaseTxt) {
+        const W = cv.width, H = cv.height; cx.clearRect(0, 0, W, H);
+        // stars
+        cx.fillStyle = 'rgba(255,255,255,.5)'; for (let i = 0; i < 160; i++) { const x = (i * 7919) % W, y = (i * 104729) % H; cx.fillRect(x, y, 1.5, 1.5); }
+        if (!P) { return; }
+        const x = currentX(); PATH = x ? B.path(P, x) : null;
+        const s = Math.min(W, H) * 0.44 * view.zoom, er = s * B.RE / P.L, c0 = proj([0, 0, 0]);
+        // equatorial reference + target plane
+        const tgt = []; for (let i = 0; i <= 360; i++) { const a = i * Math.PI / 180; tgt.push([Math.cos(a), Math.cos(P.it) * Math.sin(a), Math.sin(P.it) * Math.sin(a)]); }
+        // back halves first: draw everything, then Earth, then front halves
+        const drawAll = (front) => {
+          const er2 = front ? er : -1;
+          poly(tgt, 'rgba(250,204,21,.55)', 2, [10, 8], er2);
+          if (PATH) { poly(PATH.park, '#cbd5e1', 2.5, null, er2); poly(PATH.final, '#4ade80', 3, null, er2); poly(PATH.transfer, '#fb923c', 3.5, null, er2); }
+        };
+        drawAll(false);
+        const gr = cx.createRadialGradient(c0[0] - er * .35, c0[1] - er * .35, er * .1, c0[0], c0[1], er); gr.addColorStop(0, '#60a5fa'); gr.addColorStop(1, '#1d4ed8');
+        cx.fillStyle = gr; cx.beginPath(); cx.arc(c0[0], c0[1], er, 0, 7); cx.fill();
+        drawAll(true);
+        if (!PATH) { label('This starting guess never reaches an apoapsis (escape): choose smaller burns', 20, 40, '#f87171'); return; }
+        const x6 = x, n1 = Math.hypot(x6[0], x6[1], x6[2]), n2 = Math.hypot(x6[3], x6[4], x6[5]);
+        const F1 = dirOf(P.r1, P.v1), vA = PATH.vf; // burn arrows in world frame
+        const b1 = [0, 1, 2].map(i => F1[0][i] * x6[0] + F1[1][i] * x6[1] + F1[2][i] * x6[2]);
+        const s2 = apoFrame(PATH.rA, PATH), b2 = [0, 1, 2].map(i => s2[0][i] * x6[3] + s2[1][i] * x6[4] + s2[2][i] * x6[5]);
+        if (n1 > 1e-6) arrow(PATH.burn1, b1.map(v => v / n1), '#f87171', 0.08 + 0.25 * n1);
+        if (n2 > 1e-6) arrow(PATH.burn2, b2.map(v => v / n2), '#c084fc', 0.08 + 0.25 * n2);
+        dot2(PATH.burn1, '#ef4444', 9, er); dot2(PATH.burn2, '#a855f7', 9, er);
+        const p1 = proj(PATH.burn1), p2 = proj(PATH.burn2);
+        label('Burn 1: ' + fmt(n1 * P.VU, 2) + ' km/s', p1[0] + 14, p1[1] + 34, '#fca5a5'); label('Burn 2: ' + fmt(n2 * P.VU, 2) + ' km/s', p2[0] + 14, p2[1] - 14, '#d8b4fe');
+        if (simPos) { const q = proj(simPos); cx.fillStyle = 'rgba(255,255,255,.25)'; cx.beginPath(); cx.arc(q[0], q[1], 16, 0, 7); cx.fill(); cx.fillStyle = '#fff'; cx.beginPath(); cx.arc(q[0], q[1], 7, 0, 7); cx.fill(); }
+        const d = P.describe(x);
+        label(`Start: ${fmt(+$('pbLat').value, 1)}° parking orbit, 185 km`, 18, 36, '#e2e8f0');
+        label(`Transfer: ${fmt(d.transfer.perigeeAltKm, 0)} → ${fmt(d.transfer.apogeeAltKm, 0)} km, coast ${fmt(d.transfer.coastHours, 2)} h`, 18, 72, '#fdba74');
+        label(`Final orbit: tilt ${fmt(d.inclDeg, 2)}° (target ${fmt(+$('pbIt').value, 2)}°), total Δv ${fmt(d.dvTotal, 3)} km/s`, 18, 108, '#86efac');
+        if (phaseTxt) label(phaseTxt, 18, H - 24, '#ffffff');
+      }
+      function dirOf(r, v) { const n = Math.hypot(...r), R = [r[0] / n, r[1] / n, r[2] / n], h = [r[1] * v[2] - r[2] * v[1], r[2] * v[0] - r[0] * v[2], r[0] * v[1] - r[1] * v[0]], hn = Math.hypot(...h), N = h.map(c => c / hn), T = [N[1] * R[2] - N[2] * R[1], N[2] * R[0] - N[0] * R[2], N[0] * R[1] - N[1] * R[0]]; return [R, T, N]; }
+      function apoFrame(rA, PATHx) {// local frame at apoapsis of the transfer orbit
+        const vb = PATHx.vb, h = [P.r1[1] * vb[2] - P.r1[2] * vb[1], P.r1[2] * vb[0] - P.r1[0] * vb[2], P.r1[0] * vb[1] - P.r1[1] * vb[0]];
+        const n = Math.hypot(...rA), R = rA.map(c => c / n), hn = Math.hypot(...h), N = h.map(c => c / hn), T = [N[1] * R[2] - N[2] * R[1], N[2] * R[0] - N[0] * R[2], N[0] * R[1] - N[1] * R[0]]; return [R, T, N];
+      }
+      const legend = [['#cbd5e1', 'Parking orbit (start)'], ['#fb923c', 'Transfer path (coast)'], ['#4ade80', 'Final orbit'], ['#facc15', 'Target GEO (dashed)'], ['#ef4444', 'Burn 1'], ['#a855f7', 'Burn 2']];
+      $('pbLeg').innerHTML = legend.map(([c, t]) => `<span class="chip"><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${c};margin-right:6px"></span>${t}</span>`).join('');
+
+      // ---------- fly-the-path animation (Kepler timing) ----------
+      function tick(now) {
+        if (!anim.on || !PATH) { stopAnim(); return; }
+        const dt = (now - anim.last) / 1000; anim.last = now;
+        const Tpark = 2 * Math.PI * Math.pow(P.r0, 1.5), Tc = PATH.coastT, Tfin = Math.PI * Math.pow(1, 1.5);
+        anim.t += dt * (+$('pbSpd').value);            // screen seconds: 2 s parking, 8 s transfer, 4 s final orbit
+        let pos, txt; const hrs = v => { const h = v * P.TU / 3600; return Math.floor(h) + ' h ' + String(Math.round((h % 1) * 60)).padStart(2, '0') + ' min'; };
+        const x = currentX(), n1 = Math.hypot(x[0], x[1], x[2]) * P.VU, n2 = Math.hypot(x[3], x[4], x[5]) * P.VU, s = anim.t;
+        if (s < 2) { const t = (s / 2 - 1) * Tpark / 4; pos = B.propagate(P.r1, P.v1, t); txt = 'Coasting in the parking orbit… burn 1 in ' + hrs(-t); }
+        else if (s < 10) { const u = (s - 2) / 8 * Tc; pos = B.propagate(P.r1, PATH.vb, u); txt = (s < 2.8 ? `Burn 1 fired: ${fmt(n1, 2)} km/s. ` : '') + 'Coasting on the transfer ellipse, T+ ' + hrs(u); }
+        else if (s < 14) { const u = (s - 10) / 4 * Tfin; pos = B.propagate(PATH.rA, PATH.vf, u); txt = (s < 10.8 ? `Burn 2 fired: ${fmt(n2, 2)} km/s. ` : '') + 'In the final orbit, T+ ' + hrs(Tc + u); }
+        else { stopAnim(); draw(null, 'Arrived: burn 1 to GEO took ' + hrs(Tc) + ' (coast on the transfer ellipse)'); return; }
+        draw(pos, txt); anim.raf = requestAnimationFrame(tick);
+      }
+      // rotate / zoom
+      let drag = null;
+      cv.addEventListener('mousedown', e => { drag = [e.clientX, e.clientY]; cv.style.cursor = 'grabbing'; });
+      window.addEventListener('mouseup', () => { drag = null; cv.style.cursor = 'grab'; });
+      window.addEventListener('mousemove', e => { if (!drag) return; view.yaw += (e.clientX - drag[0]) * 0.008; view.pitch = Math.max(-1.5, Math.min(1.5, view.pitch + (e.clientY - drag[1]) * 0.008)); drag = [e.clientX, e.clientY]; if (!anim.on) draw(); });
+      cv.addEventListener('wheel', e => { e.preventDefault(); view.zoom = Math.max(0.5, Math.min(6, view.zoom * (e.deltaY < 0 ? 1.12 : 0.89))); if (!anim.on) draw(); }, { passive: false });
+      labels(); { const Q = problem(); setStart(Q.xHohmann, Q); } solve();
+    })();
+  </script>
+
+  <main id="m4">
+    <div class="card">
+      <h3>Part B: two-burn transfer with a plane change (6 variables)</h3>
+      <p style="margin:0 0 6px">A satellite starts in a 185 km parking orbit tilted by the launch-site latitude and must
+        reach its GEO slot.
+        Decision variables: burn 1 and burn 2, each as (radial, along-track, out-of-plane) Δv, so <b>x ∈ ℝ⁶</b>.</p>
+      <p style="margin:0;font-family:Consolas,monospace;font-size:13.5px">J(x) = W·[ ((a −
+        r<sub>t</sub>)/r<sub>t</sub>)² + |e|² + |ĥ − ĥ<sub>t</sub>|² ] + |Δv₁| + |Δv₂|</p>
+      <p class="note">First bracket: distance from the target orbit (size, shape, plane). Last two terms: fuel. Large W
+        makes the orbit exact but κ grows in proportion to W.
+        Check: the plane-change split is also solved by Lagrange multipliers, dΔv₁/dδ₁ = dΔv₂/dδ₂ = λ, δ₁ + δ₂ = Δi.</p>
+    </div>
+    <div class="stats" id="bStats" style="margin-top:14px"></div>
+    <div class="row">
+      <div class="card" style="flex:1 1 520px">
+        <h3>Textbook case: 185 km at 28.5° → GEO (W = 1000)</h3>
+        <div id="bTab"></div>
+      </div>
+      <div class="card" style="flex:1 1 420px">
+        <h3>Penalty weight W vs κ vs iterations</h3>
+        <div id="bW"></div>
+      </div>
+    </div>
+    <div class="card" style="margin-top:14px">
+      <h3>Real data: UCS GEO satellites, one mission per launch site</h3>
+      <div id="bS"></div>
+      <p class="note">Parking-orbit tilt = site latitude (best case, due-east launch). Target = median GEO altitude and
+        inclination of the satellites launched from that site.</p>
+    </div>
+    <p class="hint">Double-click any figure to enlarge it.</p>
+    <div class="figs" id="figsB"></div>
+    <p class="miss" id="missB">Part B results not found. Run <code>python transfer_opt.py</code> first.</p>
+  </main>
+  <div class="lb" id="lb"><img id="lbi" alt="">
+    <p id="lbt"></p>
+  </div>
+  <script>
+    // ---- core: same algorithms as satellite_opt.py ----
+    const dot = (a, b) => a[0] * b[0] + a[1] * b[1], nrm = a => Math.hypot(a[0], a[1]), add = (x, a, d) => [x[0] + a * d[0], x[1] + a * d[1]];
+    function Problem(rho, w1, w2) {
+      const es = -1 / (1 + rho), est = (rho - 1) / (rho + 1), V = Math.sqrt(2 * rho / (1 + rho)), s = Math.abs(es);
+      const P = { rho, w1, w2, V, nf: 0, ng: 0, xs: [0, V], kappa: 4 + (w1 / w2) * (1 + rho) ** 2 };
+      P.Jr = ([vr, vt]) => { const f1 = (.5 * (vr * vr + vt * vt) - 1 - es) / s, f2 = vt * vt - 1 - est, f3 = vr * vt; return w1 * f1 * f1 + w2 * (f2 * f2 + f3 * f3) };
+      P.gr = ([vr, vt]) => {
+        const f1 = (.5 * (vr * vr + vt * vt) - 1 - es) / s, f2 = vt * vt - 1 - est, f3 = vr * vt;
+        return [2 * w1 * f1 * vr / s + 2 * w2 * f3 * vt, 2 * w1 * f1 * vt / s + 2 * w2 * (2 * f2 * vt + f3 * vr)]
+      };
+      P.J = x => { P.nf++; return P.Jr(x) }; P.g = x => { P.ng++; return P.gr(x) };
+      return P;
+    }
+    function finish(P, X, G, status, x, g, tol) { return { X, G, iters: X.length - 1, nf: P.nf, ng: P.ng, status, conv: nrm(g) < tol, x, err: nrm([x[0] - P.xs[0], x[1] - P.xs[1]]) } }
+    function gd(P, x0, tol = 1e-8, maxIt = 20000) {
+      P.nf = P.ng = 0; let x = x0.slice(), fx = P.J(x), g = P.g(x); const X = [x], G = [nrm(g)]; let status = 'ok';
+      for (let k = 0; k < maxIt; k++) {
+        if (nrm(g) < tol) break;
+        const d = [-g[0], -g[1]], gd0 = dot(g, d); let a = 1, fn = NaN;
+        for (let i = 0; i < 60; i++) { fn = P.J(add(x, a, d)); if (isFinite(fn) && fn <= fx + 1e-4 * a * gd0) break; a *= .5 }
+        x = add(x, a, d); fx = fn;
+        if (!isFinite(fx) || nrm(x) > 1e8) { status = 'diverged'; break }
+        g = P.g(x); X.push(x); G.push(nrm(g));
+        if (k === maxIt - 1) status = 'max_iter';
+      }
+      return finish(P, X, G, status, x, g, tol);
+    }
+    function wolfe(P, x, d, fx, gx, c1 = 1e-4, c2 = .1, a = 1, amax = 100, maxIt = 30) {
+      const gd0 = dot(gx, d);
+      const ev = t => { const xn = add(x, t, d), f = P.J(xn), g = isFinite(f) ? P.g(xn) : gx; return [f, g, dot(g, d)] };
+      const zoom = (lo, flo, dplo, hi, fhi) => {
+        let best = null;
+        for (let i = 0; i < maxIt; i++) {
+          const den = 2 * (fhi - flo - dplo * (hi - lo));
+          let t = (den !== 0 && isFinite(den)) ? lo - dplo * (hi - lo) ** 2 / den : .5 * (lo + hi);
+          const l = Math.min(lo, hi), h = Math.max(lo, hi);
+          if (!(l + .1 * (h - l) < t && t < h - .1 * (h - l))) t = .5 * (lo + hi);
+          const [f, g, dp] = ev(t);
+          if (!isFinite(f) || f > fx + c1 * t * gd0 || f >= flo) { hi = t; fhi = f }
+          else {
+            best = [t, f, g]; if (Math.abs(dp) <= -c2 * gd0) return best;
+            if (dp * (hi - lo) >= 0) { hi = lo; fhi = flo } lo = t; flo = f; dplo = dp
+          }
+        }
+        if (!best) { const t = 1e-8 / Math.max(1, nrm(d)); const [f, g] = ev(t); return [t, f, g] }
+        return best
+      };
+      let ap = 0, fp = fx, dpp = gd0, gl = gx;
+      for (let i = 0; i < maxIt; i++) {
+        const [f, g, dp] = ev(a); gl = g;
+        if (!isFinite(f) || f > fx + c1 * a * gd0 || (i > 0 && f >= fp)) return zoom(ap, fp, dpp, a, f);
+        if (Math.abs(dp) <= -c2 * gd0) return [a, f, g];
+        if (dp >= 0) return zoom(a, f, dp, ap, fp);
+        ap = a; fp = f; dpp = dp; a = Math.min(2 * a, amax);
+      }
+      return [ap, fp, gl];
+    }
+    function cg(P, x0, variant = 'PR', tol = 1e-8, maxIt = 20000) {
+      P.nf = P.ng = 0; let x = x0.slice(), fx = P.J(x), g = P.g(x), d = [-g[0], -g[1]]; const X = [x], G = [nrm(g)]; let status = 'ok';
+      for (let k = 0; k < maxIt; k++) {
+        if (nrm(g) < tol) break;
+        let gd0 = dot(g, d); if (gd0 >= 0) { d = [-g[0], -g[1]]; gd0 = -dot(g, g) }
+        const a0 = k > 0 ? 1 : Math.min(1, 1 / nrm(g));
+        const [a, fn, gn] = wolfe(P, x, d, fx, g, 1e-4, .1, a0);
+        x = add(x, a, d);
+        if (!isFinite(fn) || nrm(x) > 1e8) { status = 'diverged'; break }
+        const beta = variant === 'FR' ? dot(gn, gn) / dot(g, g) : Math.max(0, dot(gn, [gn[0] - g[0], gn[1] - g[1]]) / dot(g, g));
+        d = [-gn[0] + beta * d[0], -gn[1] + beta * d[1]]; fx = fn; g = gn; X.push(x); G.push(nrm(g));
+        if (k === maxIt - 1) status = 'max_iter';
+      }
+      return finish(P, X, G, status, x, g, tol);
+    }
+    const $ = id => document.getElementById(id);
+    const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+    let S = null, raf = 0; const A = { it: 0, max: 0, on: false, last: 0 };
+    function params() { return { alt: +$('alt').value, rho: +$('rho').value, wr: Math.pow(10, +$('wr').value), vr: +$('vr').value, vt: +$('vt').value } }
+    function labels() { const p = params(); $('rhoV').textContent = p.rho.toFixed(2); $('altV').textContent = p.alt.toLocaleString() + ' km'; $('wrV').textContent = p.wr.toFixed(2); $('vrV').textContent = p.vr.toFixed(2); $('vtV').textContent = p.vt.toFixed(2) }
+    function viridis(t) {
+      t = Math.max(0, Math.min(1, t)); const s = [[68, 1, 84], [59, 82, 139], [33, 145, 140], [94, 201, 98], [253, 231, 37]], u = t * 4, i = Math.min(3, Math.floor(u)), f = u - i;
+      return s[i].map((c, k) => Math.round(c + (s[i + 1][k] - c) * f))
+    }
+    function run() {
+      labels(); const p = params(), P = Problem(p.rho, p.wr, 1), x0 = [p.vr, p.vt];
+      const g = gd(P, x0), c = cg(P, x0, $('var').value);
+      S = { P, g, c, x0 }; stats(); heat(); answer(); chips(); setupAnim(); frame(A.max);
+    }
+    function stats() {
+      const { P, g, c } = S;
+      const st = r => r.conv ? 'converged' : (r.status === 'max_iter' ? 'hit 20,000-iteration cap' : r.status);
+      const items = [['Condition number κ', P.kappa.toFixed(1), ''],
+      ['GD iterations', g.iters.toLocaleString(), 'gd'], ['CG iterations', c.iters.toLocaleString(), 'cg'],
+      ['GD evals (f + ∇f)', (g.nf + g.ng).toLocaleString(), 'gd'], ['CG evals (f + ∇f)', (c.nf + c.ng).toLocaleString(), 'cg'],
+      ['Iteration ratio GD / CG', (g.iters / Math.max(1, c.iters)).toFixed(1) + '×', ''],
+      ['GD final error', g.conv ? g.err.toExponential(1) : st(g), 'gd'], ['CG final error', c.conv ? c.err.toExponential(1) : st(c), 'cg']];
+      $('stats').innerHTML = items.map(([a, b, k]) => `<div class="stat"><small>${a}</small><span class="${k}">${b}</span></div>`).join('');
+    }
+    function bounds() {
+      const { P, g, c, x0 } = S, pts = [...g.X, ...c.X, P.xs, x0].filter(q => isFinite(q[0]) && isFinite(q[1]) && Math.abs(q[0]) < 5 && Math.abs(q[1]) < 5);
+      let x0m = Math.min(...pts.map(q => q[0])), x1 = Math.max(...pts.map(q => q[0])), y0 = Math.min(...pts.map(q => q[1])), y1 = Math.max(...pts.map(q => q[1]));
+      const px = Math.max(.15, .12 * (x1 - x0m)), py = Math.max(.15, .12 * (y1 - y0)); return { x0: x0m - px, x1: x1 + px, y0: y0 - py, y1: y1 + py }
+    }
+    function heat() {
+      const { P } = S, b = S.b = bounds(), NX = 220, NY = 130, off = document.createElement('canvas'); off.width = NX; off.height = NY;
+      const ctx = off.getContext('2d'), im = ctx.createImageData(NX, NY), L = []; let lo = -4, hi = -Infinity;
+      for (let j = 0; j < NY; j++)for (let i = 0; i < NX; i++) { const x = b.x0 + (i + .5) / NX * (b.x1 - b.x0), y = b.y1 - (j + .5) / NY * (b.y1 - b.y0), l = Math.log10(P.Jr([x, y]) + 1e-12); L.push(l); hi = Math.max(hi, l) }
+      L.forEach((l, k) => { const col = viridis((l - lo) / (hi - lo)); im.data.set([...col, 255], 4 * k) }); ctx.putImageData(im, 0, 0); S.heatCv = off
+    }
+    function draw(kg, kc) {
+      const cv = $('c1'), ctx = cv.getContext('2d'), W = cv.width, H = cv.height, b = S.b, { P, g, c, x0 } = S;
+      ctx.imageSmoothingEnabled = true; ctx.drawImage(S.heatCv, 0, 0, W, H);
+      const X = x => (x - b.x0) / (b.x1 - b.x0) * W, Y = y => H - (y - b.y0) / (b.y1 - b.y0) * H;
+      const path = (r, col, k) => {
+        const pts = r.X.slice(0, k + 1); ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 2.2; ctx.beginPath();
+        pts.forEach((q, i) => i ? ctx.lineTo(X(q[0]), Y(q[1])) : ctx.moveTo(X(q[0]), Y(q[1]))); ctx.stroke();
+        if (pts.length < 80) pts.forEach(q => { ctx.beginPath(); ctx.arc(X(q[0]), Y(q[1]), 3.2, 0, 7); ctx.fill() })
+      };
+      path(g, '#ff4d4d', kg); path(c, '#ffffff', kc);
+      ctx.fillStyle = '#fff'; ctx.strokeStyle = '#000'; ctx.lineWidth = 1; ctx.fillRect(X(x0[0]) - 6, Y(x0[1]) - 6, 12, 12); ctx.strokeRect(X(x0[0]) - 6, Y(x0[1]) - 6, 12, 12);
+      ctx.fillStyle = '#ffd400'; ctx.beginPath(); for (let k = 0; k < 10; k++) { const r = k % 2 ? 7 : 16, a = -Math.PI / 2 + k * Math.PI / 5; ctx.lineTo(X(P.xs[0]) + r * Math.cos(a), Y(P.xs[1]) + r * Math.sin(a)) } ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.font = 'bold 17px system-ui'; ctx.textBaseline = 'top';
+      [['GD (Armijo): ' + g.iters + ' iterations', '#ff4d4d', 10], ['CG: ' + c.iters + ' iterations', '#ffffff', 34]].forEach(([t, col, y]) => { ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillRect(8, y - 3, ctx.measureText(t).width + 14, 25); ctx.fillStyle = col; ctx.fillText(t, 14, y) });
+      ctx.font = '14px system-ui'; const lg = 'square = start   ★ = exact optimum   horizontal axis: v_r from ' + b.x0.toFixed(2) + ' to ' + b.x1.toFixed(2) + ',  vertical axis: v_t from ' + b.y0.toFixed(2) + ' to ' + b.y1.toFixed(2); ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(8, H - 28, ctx.measureText(lg).width + 16, 23); ctx.fillStyle = '#fff'; ctx.fillText(lg, 16, H - 24);
+    }
+    function conv(k) {
+      const cv = $('c2'), ctx = cv.getContext('2d'), W = cv.width, H = cv.height, ml = 62, mb = 34, mt = 10, mr = 14, { g, c } = S;
+      ctx.clearRect(0, 0, W, H); const tx = css('--tx'), mu = css('--mu'), bd = css('--bd'), N = Math.max(g.G.length, c.G.length), xm = Math.log10(N + 1);
+      const ys = [...g.G, ...c.G].filter(isFinite).map(v => Math.log10(v + 1e-300)), ymax = Math.ceil(Math.max(...ys)), ymin = -9;
+      const X = k => ml + Math.log10(k + 1) / xm * (W - ml - mr), Y = v => mt + (ymax - v) / (ymax - ymin) * (H - mt - mb);
+      ctx.font = '13px system-ui'; ctx.textBaseline = 'middle'; ctx.textAlign = 'right';
+      for (let v = ymin; v <= ymax; v++) { ctx.strokeStyle = bd; ctx.beginPath(); ctx.moveTo(ml, Y(v)); ctx.lineTo(W - mr, Y(v)); ctx.stroke(); ctx.fillStyle = mu; ctx.fillText('1e' + v, ml - 6, Y(v)) }
+      ctx.textAlign = 'center'; ctx.textBaseline = 'top'; for (let m = 0; 10 ** m <= N; m++) { ctx.fillStyle = mu; ctx.fillText(10 ** m, X(10 ** m - 1), H - mb + 6) }
+      ctx.fillText('iteration (log scale)', (ml + W - mr) / 2, H - 17);
+      ctx.strokeStyle = css('--bd'); ctx.setLineDash([5, 4]); const yt = Y(-8); ctx.beginPath(); ctx.moveTo(ml, yt); ctx.lineTo(W - mr, yt); ctx.stroke(); ctx.setLineDash([]);
+      const line = (r, col) => { ctx.strokeStyle = col; ctx.lineWidth = 2.4; ctx.beginPath(); r.G.forEach((v, k) => { const x = X(k), y = Y(Math.max(ymin, Math.log10(v + 1e-300))); k ? ctx.lineTo(x, y) : ctx.moveTo(x, y) }); ctx.stroke() };
+      line(g, css('--gd')); line(c, css('--cg'));
+      ctx.textAlign = 'left'; ctx.font = 'bold 14px system-ui'; ctx.fillStyle = css('--gd'); ctx.fillText('GD', ml + 10, mt + 6); ctx.fillStyle = css('--cg'); ctx.fillText('CG', ml + 48, mt + 6);
+      ctx.fillStyle = mu; ctx.font = '12px system-ui'; ctx.fillText('dashed = tolerance 1e-8', ml + 92, mt + 7);
+      if (k !== undefined) {
+        const xk = X(k); ctx.strokeStyle = css('--tx'); ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.moveTo(xk, mt); ctx.lineTo(xk, H - mb); ctx.stroke(); ctx.setLineDash([]);
+        [[g, css('--gd')], [c, css('--cg')]].forEach(([r, col]) => { const i = Math.min(Math.floor(k), r.G.length - 1); ctx.fillStyle = col; ctx.beginPath(); ctx.arc(X(i), Y(Math.max(ymin, Math.log10(r.G[i] + 1e-300))), 5, 0, 7); ctx.fill() })
+      }
+    }
+    function setupAnim() {
+      A.on = false; cancelAnimationFrame(raf); A.max = Math.max(S.g.X.length - 1, S.c.X.length - 1); A.it = A.max; $('scr').max = A.max; $('scr').value = A.max;
+      $('spd').value = Math.log10(Math.min(3000, Math.max(5, Math.round((S.g.X.length - 1) / 8)))); spdLabel(); $('pp').textContent = '▶ Play (true speed)'
+    }
+    function spdLabel() { $('spdV').textContent = Math.round(10 ** (+$('spd').value)).toLocaleString() + ' it/s' }
+    function frame(it) {
+      it = Math.max(0, it); A.it = it; const kg = Math.min(Math.floor(it), S.g.X.length - 1), kc = Math.min(Math.floor(it), S.c.X.length - 1);
+      draw(kg, kc); drawOrbit(kg, kc); conv(it); $('scr').value = Math.floor(it); $('itV').textContent = 'iteration ' + Math.floor(it) + ' of ' + A.max + '  (GD ' + kg + '/' + (S.g.X.length - 1) + ', CG ' + kc + '/' + (S.c.X.length - 1) + ')'
+    }
+    function tick(now) {
+      if (!A.on) return; const dt = Math.max(0, (now - A.last) / 1000); A.last = now; A.it = Math.max(0, Math.min(A.max, A.it + dt * 10 ** (+$('spd').value))); frame(A.it);
+      if (A.it >= A.max) { A.on = false; $('pp').textContent = '▶ Replay' } else raf = requestAnimationFrame(tick)
+    }
+    function playpause() {
+      if (A.on) { A.on = false; cancelAnimationFrame(raf); $('pp').textContent = '▶ Resume'; return }
+      if (A.it >= A.max) A.it = 0; A.on = true; A.last = performance.now(); $('pp').textContent = '❚❚ Pause'; raf = requestAnimationFrame(tick)
+    }
+    ['rho', 'alt', 'wr', 'vr', 'vt', 'var'].forEach(id => $(id).addEventListener('input', run));
+    $('pre').addEventListener('change', () => { const [a, r] = $('pre').value.split('|'); $('alt').value = a; $('rho').value = r; run() });
+    $('alt').addEventListener('input', () => { $('pre').selectedIndex = -1 });
+    document.querySelectorAll('.sg button').forEach(b => b.onclick = () => { const [a, c] = b.dataset.v.split(','); $('vr').value = a; $('vt').value = c; run() });
+    $('rho').addEventListener('input', () => { $('pre').selectedIndex = -1 });
+    $('pp').onclick = playpause; $('spd').addEventListener('input', spdLabel); $('scr').addEventListener('input', () => { A.on = false; cancelAnimationFrame(raf); $('pp').textContent = '▶ Play (true speed)'; frame(+$('scr').value) });
+    function tab(n) { [1, 2, 3, 4, 5].forEach(i => { $('m' + i).classList.toggle('on', n == i); $('t' + i).classList.toggle('on', n == i) }); if (n == 1 && S) frame(A.it); if (n == 3) sens() }
+    $('t1').onclick = () => tab(1); $('t2').onclick = () => tab(2); $('t3').onclick = () => tab(3); $('t4').onclick = () => tab(4); $('t5').onclick = () => { tab(5); window.dispatchEvent(new Event('pbshow')) }
+    const figs = [['fig2_contour_paths', 'GD zig-zag vs CG path'], ['fig7_required_speed', 'The answer: required launch speed per real satellite'], ['fig8_sensitivity', 'Sensitivity to launch-speed errors'], ['fig9_india_isro', 'Indian / ISRO satellites among all UCS satellites'], ['fig1_convergence', 'Convergence (Molniya)'], ['fig4_kappa_study', 'Iterations vs condition number'], ['fig5_basin_map', 'Basin-of-convergence map'], ['fig6_dataset_boxplot', 'Real satellites by orbit class'], ['fig3_fixed_step_sensitivity', 'Fixed-step sensitivity']];
+    $('figs').innerHTML = figs.map(([f, t]) => `<div class="card"><h3>${t}</h3><img data-f="${f}" title="Double-click to enlarge" src="results/${f}.png" alt="${t}" onerror="this.style.display='none';document.getElementById('miss').style.display='block'"></div>`).join('');
+    let cur = -1;
+    function lb(i) { cur = (i + figs.length) % figs.length; $('lbi').src = 'results/' + figs[cur][0] + '.png'; $('lbt').textContent = figs[cur][1] + '  (' + (cur + 1) + '/' + figs.length + ')  ·  click or Esc to close, ← → to browse'; $('lb').classList.add('on') }
+    document.addEventListener('dblclick', e => { const f = e.target.dataset && e.target.dataset.f; if (f) lb(figs.findIndex(a => a[0] === f)) });
+    $('lb').addEventListener('click', () => { $('lb').classList.remove('on'); cur = -1 });
+    document.addEventListener('keydown', e => { if (cur < 0) return; if (e.key === 'Escape') { $('lb').classList.remove('on'); cur = -1 } else if (e.key === 'ArrowRight') lb(cur + 1); else if (e.key === 'ArrowLeft') lb(cur - 1) });
+    window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => S && frame(A.it));
+    run();
+
+    // ---------- orbit geometry (launch point r=(1,0); non-dimensional) ----------
+    function orbitOf(x) {
+      const [vr, vt] = x, ex = vt * vt - 1, ey = -vr * vt, e = Math.hypot(ex, ey), p = vt * vt, w = Math.atan2(ey, ex);
+      let type = e < .01 ? 'circular' : e < .99 ? 'elliptical' : e < 1.01 ? 'parabolic' : 'hyperbolic'; if (p < 1e-6) type = 'straight-line fall';
+      return { vr, vt, e, p, w, rp: p / (1 + e), type: (vt < 0 ? 'retrograde ' : '') + type, base: type }
+    }
+    function orbitPts(o) {
+      const pts = [], N = 500, nm = o.e >= 1 ? Math.acos(-1 / o.e) - .02 : Math.PI; if (o.p < 1e-6) return pts;
+      for (let i = 0; i <= N; i++) { const nu = -nm + 2 * nm * i / N, r = o.p / (1 + o.e * Math.cos(nu)); if (!(r > 0) || r > 80) { pts.push(null); continue } const th = o.w + nu; pts.push([r * Math.cos(th), r * Math.sin(th)]) } return pts
+    }
+    function drawOrbit(kg, kc) {
+      const cv = $('c3'), ctx = cv.getContext('2d'), W = cv.width, H = cv.height, { P, g, c, x0 } = S, p = params(), rho = P.rho, Re = 6378.137 / (6378.137 + p.alt);
+      ctx.fillStyle = '#0a0f1c'; ctx.fillRect(0, 0, W, H);
+      const xmin = -rho - .25, xmax = 1.35, ym = Math.max(Math.sqrt(rho), 1) * 1.22, sc = Math.min(W / (xmax - xmin), H / (2 * ym)), ox = (W - (xmax - xmin) * sc) / 2 - xmin * sc, oy = H / 2, X = x => ox + x * sc, Y = y => oy - y * sc;
+
+      const oT = orbitOf(P.xs), oS = orbitOf(x0), oG = orbitOf(g.X[kg]), oC = orbitOf(c.X[kc]);
+      const line = (o, col, w, dash) => { ctx.beginPath(); ctx.strokeStyle = col; ctx.lineWidth = w; ctx.setLineDash(dash || []); let pen = false; orbitPts(o).forEach(q => { if (!q) { pen = false; return } pen ? ctx.lineTo(X(q[0]), Y(q[1])) : ctx.moveTo(X(q[0]), Y(q[1])); pen = true }); ctx.stroke(); ctx.setLineDash([]) };
+      const arrow = (x, col) => { const ax = X(1), ay = Y(0), L = .55 * sc, m = Math.hypot(x[0], x[1]) || 1, dx = x[0] / m * L, dy = -x[1] / m * L; ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(ax + dx, ay + dy); ctx.stroke(); const a = Math.atan2(dy, dx); ctx.beginPath(); ctx.moveTo(ax + dx, ay + dy); ctx.lineTo(ax + dx - 10 * Math.cos(a - .4), ay + dy - 10 * Math.sin(a - .4)); ctx.lineTo(ax + dx - 10 * Math.cos(a + .4), ay + dy - 10 * Math.sin(a + .4)); ctx.fill() };
+      for (let i = 0; i < 70; i++) { ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.fillRect((i * 163) % W, (i * 97) % H, 1.5, 1.5) }
+      const gr = ctx.createRadialGradient(X(0) - Re * sc * .3, Y(0) - Re * sc * .3, 2, X(0), Y(0), Re * sc); gr.addColorStop(0, '#5fb3ff'); gr.addColorStop(1, '#1b5fa8'); ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(X(0), Y(0), Math.max(4, Re * sc), 0, 7); ctx.fill();
+      line(oS, 'rgba(255,255,255,.8)', 2, [2, 5]); line(oT, '#ffd400', 4); line(oG, '#ff6b6b', 2.6); line(oC, '#4dc3ff', 2.6);
+      arrow(g.X[kg], '#ff6b6b'); arrow(c.X[kc], '#4dc3ff');
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(X(1), Y(0), 6, 0, 7); ctx.fill(); ctx.fillStyle = '#ffd400'; ctx.beginPath(); ctx.arc(X(-rho), Y(0), 6, 0, 7); ctx.fill();
+      const Rk = 6378.137, rpk = Rk + p.alt, apo = rho * rpk - Rk;
+      ctx.font = '14px system-ui'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#fff'; ctx.textAlign = 'left'; ctx.fillText('launch point = perigee (' + p.alt.toLocaleString() + ' km)', Math.min(X(1) + 10, W - 250), Y(0) + 22);
+      ctx.fillStyle = '#ffd400'; ctx.fillText('apogee (' + Math.round(apo).toLocaleString() + ' km)', Math.max(8, X(-rho) - 6), Y(0) - 18);
+      ctx.fillStyle = '#9fd0ff'; ctx.fillText('Earth', X(0) - 18, Y(0));
+      const crash = o => o.rp < Re - 1e-6 ? ' (perigee below surface: crashes)' : '';
+      const rows = [['Target: ' + oT.type + ', e = ' + oT.e.toFixed(3), '#ffd400'], ['Start guess: ' + oS.type + crash(oS), '#ffffff'], ['GD, iteration ' + kg + ' of ' + (g.X.length - 1) + (kg >= g.X.length - 1 ? ' ✓' : '') + ': ' + oG.type + crash(oG), '#ff6b6b'], ['CG, iteration ' + kc + ' of ' + (c.X.length - 1) + (kc >= c.X.length - 1 ? ' ✓' : '') + ': ' + oC.type + crash(oC), '#4dc3ff']];
+      ctx.font = 'bold 15px system-ui'; ctx.textAlign = 'left'; rows.forEach(([t, col], i) => { const w = ctx.measureText(t).width; ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(8, 8 + i * 26, w + 16, 23); ctx.fillStyle = col; ctx.fillText(t, 16, 20 + i * 26) });
+    }
+    function chips() { const t = orbitOf(S.P.xs).base; document.querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c.dataset.t === t)) }
+    function answer() {
+      const { P, g, c } = S, p = params(), Rk = 6378.137, MU = 398600.4418, rp = Rk + p.alt, ra = P.rho * rp, sc = Math.sqrt(MU / rp), a = (rp + ra) / 2, T = 2 * Math.PI * Math.sqrt(a ** 3 / MU) / 60, e = (P.rho - 1) / (P.rho + 1);
+      const gtxt = g.conv ? (g.x[1] * sc).toFixed(4) + ' km/s' : 'not converged in 20,000 iterations';
+      $('ans').innerHTML = `<h3>The answer the optimizer finds</h3><div class="ansg">
+  <div><small>Target orbit you chose</small>perigee ${p.alt.toLocaleString()} km, apogee ${Math.round(ra - Rk).toLocaleString()} km altitude<br>e = ${e.toFixed(3)}, period ${T < 120 ? T.toFixed(0) + ' min' : (T / 60).toFixed(1) + ' h'}</div>
+  <div><small>Required launch speed at perigee (CG)</small><b class="cg" style="font-size:20px">${(c.x[1] * sc).toFixed(4)} km/s</b><br>tangential only: radial speed = ${(c.x[0] * sc).toExponential(1)} km/s</div>
+  <div><small>GD result / exact vis-viva value</small>GD: ${gtxt}<br>exact: ${(P.V * sc).toFixed(4)} km/s, CG error ${(c.err * sc * 1000).toExponential(1)} m/s</div></div>`
+    }
+
+    // ---------- sensitivity tab ----------
+    ['dt', 'dr'].forEach(id => $(id).addEventListener('input', sens));
+    function dimOrbit(o, rp) { const Rk = 6378.137; return { peri: o.p / (1 + o.e) * rp - Rk, apo: o.e < 1 ? o.p / (1 - o.e) * rp - Rk : Infinity, e: o.e } }
+    function sens() {
+      if (!S) return; const p = params(), P = S.P, Rk = 6378.137, MU = 398600.4418, rp = Rk + p.alt, sc = Math.sqrt(MU / rp), dt = +$('dt').value, dr = +$('dr').value;
+      $('dtV').textContent = dt.toFixed(1) + ' m/s'; $('drV').textContent = dr.toFixed(1) + ' m/s';
+      $('sT').textContent = 'Target: perigee ' + p.alt.toLocaleString() + ' km, apogee ' + Math.round(P.rho * rp - Rk).toLocaleString() + ' km (ρ = ' + p.rho.toFixed(2) + ')';
+      const x = [P.xs[0] + dr / 1000 / sc, P.xs[1] + dt / 1000 / sc], o = orbitOf(x), o0 = orbitOf(P.xs), d = dimOrbit(o, rp), d0 = dimOrbit(o0, rp);
+      const f = v => isFinite(v) ? Math.round(v).toLocaleString() + ' km' : 'escape (open orbit)', df = (a, b) => isFinite(a) && isFinite(b) ? ((a - b >= 0 ? '+' : '') + (a - b).toFixed(2) + ' km') : '-';
+      $('sOut').innerHTML = `<table><tr><th></th><th>Target</th><th>With error</th><th>Change</th></tr>
+   <tr><td>Perigee altitude</td><td>${f(d0.peri)}</td><td>${f(d.peri)}</td><td>${df(d.peri, d0.peri)}</td></tr>
+   <tr><td>Apogee altitude</td><td>${f(d0.apo)}</td><td>${f(d.apo)}</td><td>${df(d.apo, d0.apo)}</td></tr>
+   <tr><td>Eccentricity</td><td>${d0.e.toFixed(4)}</td><td>${d.e.toFixed(4)}</td><td>${(d.e - d0.e >= 0 ? '+' : '') + (d.e - d0.e).toFixed(4)}</td></tr>
+   <tr><td>Orbit type</td><td>${o0.type}</td><td>${o.type}${d.peri < 0 ? ' (perigee below the surface: crashes)' : ''}</td><td></td></tr></table>`;
+      const cv = $('c4'), ctx = cv.getContext('2d'), W = cv.width, H = cv.height, rho = P.rho, Re = Rk / rp;
+      ctx.fillStyle = '#0a0f1c'; ctx.fillRect(0, 0, W, H);
+      const xmin = -rho - .25, xmax = 1.35, ym = Math.max(Math.sqrt(rho), 1) * 1.22, s = Math.min(W / (xmax - xmin), H / (2 * ym)), ox = (W - (xmax - xmin) * s) / 2 - xmin * s, oy = H / 2, X = v => ox + v * s, Y = v => oy - v * s;
+      const gr = ctx.createRadialGradient(X(0) - Re * s * .3, Y(0) - Re * s * .3, 2, X(0), Y(0), Re * s); gr.addColorStop(0, '#5fb3ff'); gr.addColorStop(1, '#1b5fa8'); ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(X(0), Y(0), Math.max(4, Re * s), 0, 7); ctx.fill();
+      const line = (oo, col, w) => { ctx.beginPath(); ctx.strokeStyle = col; ctx.lineWidth = w; let pen = false; orbitPts(oo).forEach(q => { if (!q) { pen = false; return } pen ? ctx.lineTo(X(q[0]), Y(q[1])) : ctx.moveTo(X(q[0]), Y(q[1])); pen = true }); ctx.stroke() };
+      line(o0, '#ffd400', 4); line(o, '#4dc3ff', 2.4); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(X(1), Y(0), 6, 0, 7); ctx.fill();
+      ctx.font = '14px system-ui'; ctx.fillStyle = '#fff'; ctx.fillText('launch point', Math.min(X(1) + 10, W - 100), Y(0) + 22);
+    }
+
+  </script>
+  <script>
+    (function () {
+      const figsB = [['figB4_transfer_3d', 'Two-burn transfer found by CG (3-D)'], ['figB1_convergence', 'Part B convergence: GD vs CG (6 variables)'], ['figB2_W_sweep', 'Penalty weight W vs κ vs iterations'], ['figB3_lagrange_check', 'Lagrange check of the plane-change split'], ['figB5_launch_sites', 'Real data: fuel and iterations per launch site']];
+      const g = id => document.getElementById(id);
+      g('figsB').innerHTML = figsB.map(([f, t]) => `<div class="card"><h3>${t}</h3><img data-f="${f}" title="Double-click to enlarge" src="results/${f}.png" alt="${t}" onerror="this.style.display='none'"></div>`).join('');
+      figs.push(...figsB);
+      const f = (v, d = 3) => (typeof v === 'number') ? (Math.abs(v) >= 1e4 ? v.toExponential(2) : (Math.abs(v) < 0.5 * Math.pow(10, -d) ? 0 : v).toFixed(d)) : v;
+      const tbl = (h, rows) => '<table><tr>' + h.map(x => '<th>' + x + '</th>').join('') + '</tr>' + rows.map(r => '<tr>' + r.map(x => '<td>' + x + '</td>').join('') + '</tr>').join('') + '</table>';
+      fetch('results/partB_summary.json').then(r => r.json()).then(S => {
+        const t = S.textbook, L = S.lagrange, cap = S.gd_cap;
+        const cg = t.table.find(r => r.method === 'CG (PR+)'), gd = t.table.find(r => r.method === 'GD');
+        g('bStats').innerHTML = [['Total Δv (CG)', f(cg.dv_total_kms, 4) + ' km/s'], ['Lagrange answer', f(L.dv_total_kms, 4) + ' km/s'], ['Plane change at burn 1', f(cg.plane_change_burn1_deg, 2) + '° (Lagrange ' + f(L.d1_deg, 2) + '°)'], ['κ at optimum', f(t.kappa, 0)], ['CG (PR+) iterations', '<span class="cg">' + cg.iters + '</span>'], ['GD iterations', '<span class="gd">' + gd.iters + (gd.converged ? '' : ' (cap, not converged)') + '</span>']].map(([a, b]) => `<div class="stat"><small>${a}</small><span>${b}</span></div>`).join('');
+        g('bTab').innerHTML = tbl(['Method', 'Iterations', 'J evals', 'Converged', 'Total Δv (km/s)', 'Plane change burn 1 (°)'], t.table.map(r => [r.method, r.iters, r.f_evals, r.converged ? 'yes' : 'no', f(r.dv_total_kms, 4), f(r.plane_change_burn1_deg, 3)])) +
+          `<p class="note">Burn 1 (R, T, N) = (${t.dv1_RTN_ms.join(', ')}) m/s; burn 2 = (${t.dv2_RTN_ms.join(', ')}) m/s. The radial parts come out as 0: the optimizer finds that radial burns waste fuel. λ from Lagrange = ${f(L.lam, 4)}, penalty estimate 2W·(plane error) = ${f(L.lam_penalty, 4)}.</p>`;
+        g('bW').innerHTML = tbl(['W', 'κ', 'GD iters', 'CG iters', 'Radius error (km)', 'Plane error (°)'], S.wsweep.map(r => [r.W, f(r.kappa, 0), r.gd_conv ? r.gd_iters : '<span class="gd">&gt; ' + cap + '</span>', r.cg_iters, f(r.radius_err_km, 2), f(r.plane_err_deg, 4)])) +
+          '<p class="note">κ grows ×10 when W grows ×10. GD stalls once κ is in the thousands; CG still converges.</p>';
+        if (S.sites) g('bS').innerHTML = tbl(['Launch site', 'Latitude', 'GEO satellites', 'Total Δv (km/s)', 'Lagrange (km/s)', 'Plane change at burn 1 (°)', 'κ', 'GD iters', 'CG iters'], S.sites.map(r => [r.site, f(r.site_lat_deg, 1) + '°', r.n_sats, f(r.dv_total_kms, 3), f(r.dv_lagrange_kms, 3), f(r.plane_change_burn1_deg, 2), f(r.kappa, 0), r.gd_conv ? r.gd_iters : '<span class="gd">&gt; ' + cap + '</span>', r.cg_iters])) + `<p class="note">${S.n_used} of ${S.n_geo} GEO satellites used (known launch site, e &lt; 0.01, i &lt; 20°).</p>`;
+      }).catch(() => { g('missB').style.display = 'block' });
+    })();
+  </script>
+</body>
+
+</html>
